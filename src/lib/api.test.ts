@@ -20,13 +20,21 @@ describe('api client', () => {
     );
   });
 
-  it('supports local demo mode including delete when GAS URL is not configured', async () => {
+  it('supports local demo mode including createVolume and delete when GAS URL is not configured', async () => {
     const api = createApiClient('');
     expect(api.isDemoMode).toBe(true);
     const session = await api.login('demo', 'demo');
     expect(session.username).toBe('demo');
+
+    const createdVol = await api.createVolume(session.token, {
+      name: 'Vol. 7 No. 1 (2028)',
+      description: 'Edisi khusus',
+    });
+    expect(createdVol.name).toBe('Vol. 7 No. 1 (2028)');
+
     const data = await api.list(session.token);
     expect(data.manuscripts.length).toBeGreaterThan(0);
+    expect(data.volumes.some((v) => v.name === 'Vol. 7 No. 1 (2028)')).toBe(true);
 
     const targetId = data.manuscripts[0].id;
     await api.deleteManuscript(session.token, targetId);

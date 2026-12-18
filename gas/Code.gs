@@ -19,6 +19,9 @@ const VALID_STATUSES = ['submission', 'review', 'production', 'published', 'reje
 
 const MANUSCRIPTS_SHEET = 'Manuscripts';
 const LOGS_SHEET = 'Logs';
+const VOLUMES_SHEET = 'Volumes';
+
+const VOLUME_HEADERS = ['name', 'description', 'createdAt'];
 
 const MANUSCRIPT_HEADERS = [
   'id',
@@ -50,6 +53,7 @@ function setupSheets() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   ensureSheet_(ss, MANUSCRIPTS_SHEET, MANUSCRIPT_HEADERS);
   ensureSheet_(ss, LOGS_SHEET, LOG_HEADERS);
+  ensureSheet_(ss, VOLUMES_SHEET, VOLUME_HEADERS);
 }
 
 /**
@@ -94,6 +98,9 @@ function doPost(e) {
     }
     if (action === 'delete') {
       return handleDelete_(req.id);
+    }
+    if (action === 'createVolume') {
+      return handleCreateVolume_(req);
     }
 
     return jsonResponse_({ ok: false, error: 'UNKNOWN_ACTION' });
@@ -144,11 +151,13 @@ function handleList_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const msSheet = ensureSheet_(ss, MANUSCRIPTS_SHEET, MANUSCRIPT_HEADERS);
   const logSheet = ensureSheet_(ss, LOGS_SHEET, LOG_HEADERS);
+  const volSheet = ensureSheet_(ss, VOLUMES_SHEET, VOLUME_HEADERS);
 
   const manuscripts = readRowsAsObjects_(msSheet, MANUSCRIPT_HEADERS).reverse();
   const logs = readRowsAsObjects_(logSheet, LOG_HEADERS).reverse();
+  const volumes = readRowsAsObjects_(volSheet, VOLUME_HEADERS);
 
-  return jsonResponse_({ ok: true, manuscripts: manuscripts, logs: logs });
+  return jsonResponse_({ ok: true, manuscripts: manuscripts, logs: logs, volumes: volumes });
 }
 
 function handleCreate_(payload, session) {
@@ -195,6 +204,10 @@ function handleCreate_(payload, session) {
 
     logSheet.appendRow(LOG_HEADERS.map(function (h) { return log[h]; }));
 
+    if (manuscript.targetVolume) {
+      syncVolumeSheet_(ss, manuscript.targetVolume);
+    }
+
     return jsonResponse_({ ok: true, manuscript: manuscript });
   } finally {
     lock.releaseLock();
@@ -231,10 +244,11 @@ function handleUpdateStatus_(req, session) {
 
     const currentRow = values[rowIndex - 1];
     const fromStatus = String(currentRow[4]);
+    const oldVolume = String(currentRow[5] || '');
     const nowIso = new Date().toISOString();
 
     const targetVolume =
-      req.targetVolume !== undefined ? String(req.targetVolume).trim() : String(currentRow[5] || '');
+      req.targetVolume !== undefined ? String(req.targetVolume).trim() : oldVolume;
     const notes =
       req.notes !== undefined ? String(req.notes).trim() : String(currentRow[7] || '');
 
@@ -268,6 +282,13 @@ function handleUpdateStatus_(req, session) {
 
     logSheet.appendRow(LOG_HEADERS.map(function (h) { return log[h]; }));
 
+    if (oldVolume && oldVolume !== targetVolume) {
+      syncVolumeSheet_(ss, oldVolume);
+    }
+    if (targetVolume) {
+      syncVolumeSheet_(ss, targetVolume);
+    }
+
     return jsonResponse_({ ok: true, manuscript: updated, log: log });
   } finally {
     lock.releaseLock();
@@ -289,8 +310,11 @@ function handleDelete_(rawId) {
 
     const msValues = msSheet.getDataRange().getValues();
     let deleted = false;
+    const affectedVolumes = {};
     for (var i = msValues.length - 1; i >= 1; i--) {
       if (String(msValues[i][0]) === id) {
+        var vol = String(msValues[i][5] || '').trim();
+        if (vol) affectedVolumes[vol] = true;
         msSheet.deleteRow(i + 1);
         deleted = true;
       }
@@ -307,9 +331,80 @@ function handleDelete_(rawId) {
       }
     }
 
+    Object.keys(affectedVolumes).forEach(function (volName) {
+      syncVolumeSheet_(ss, volName);
+    });
+
     return jsonResponse_({ ok: true, deletedId: id });
   } finally {
     lock.releaseLock();
+  }
+}
+
+function handleCreateVolume_(req) {
+  const name = String(req.name || '').trim();
+  const description = req.description ? String(req.description).trim() : '';
+
+  if (!name || name.length > 100 || /[/\\?*\[\]:]/.test(name)) {
+    return jsonResponse_({ ok: false, error: 'INVALID_VOLUME_NAME' });
+  }
+  if ([MANUSCRIPTS_SHEET, LOGS_SHEET, VOLUMES_SHEET].map(function (s) { return s.toLowerCase(); }).indexOf(name.toLowerCase()) !== -1) {
+    return jsonResponse_({ ok: false, error: 'RESERVED_VOLUME_NAME' });
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const volSheet = ensureSheet_(ss, VOLUMES_SHEET, VOLUME_HEADERS);
+    const existing = readRowsAsObjects_(volSheet, VOLUME_HEADERS);
+
+    for (var i = 0; i < existing.length; i++) {
+      if (existing[i].name.toLowerCase() === name.toLowerCase()) {
+        return jsonResponse_({ ok: false, error: 'VOLUME_ALREADY_EXISTS' });
+      }
+    }
+
+    const volume = {
+      name: name,
+      description: description,
+      createdAt: new Date().toISOString(),
+    };
+
+    volSheet.appendRow(VOLUME_HEADERS.map(function (h) { return volume[h]; }));
+    ensureSheet_(ss, name, MANUSCRIPT_HEADERS);
+    syncVolumeSheet_(ss, name);
+
+    return jsonResponse_({ ok: true, volume: volume });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function syncVolumeSheet_(ss, volumeName) {
+  const name = String(volumeName || '').trim();
+  if (!name) return;
+
+  const volSheet = ss.getSheetByName(name);
+  if (!volSheet) return;
+
+  const msSheet = ensureSheet_(ss, MANUSCRIPTS_SHEET, MANUSCRIPT_HEADERS);
+  const allRows = msSheet.getDataRange().getValues();
+  const matchingRows = [];
+
+  for (var i = 1; i < allRows.length; i++) {
+    if (String(allRows[i][5] || '').trim() === name) {
+      matchingRows.push(allRows[i]);
+    }
+  }
+
+  const lastRow = volSheet.getLastRow();
+  if (lastRow > 1) {
+    volSheet.getRange(2, 1, lastRow - 1, MANUSCRIPT_HEADERS.length).clearContent();
+  }
+
+  if (matchingRows.length > 0) {
+    volSheet.getRange(2, 1, matchingRows.length, MANUSCRIPT_HEADERS.length).setValues(matchingRows);
   }
 }
 

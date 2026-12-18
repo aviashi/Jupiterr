@@ -134,20 +134,22 @@ export function ManuscriptDetailDrawer({
                 <label htmlFor="drawer-volume" className="block text-sm font-medium text-slate-700 mb-1">
                   Target Volume Terbit
                 </label>
-                <input
+                <select
                   id="drawer-volume"
-                  type="text"
-                  list="drawer-volume-list"
                   value={targetVolume}
                   onChange={(e) => setTargetVolume(e.target.value)}
-                  placeholder="Misal: Vol. 5 No. 2 (2026)"
-                  className="w-full min-h-[42px] rounded-xl border border-slate-300 px-3 text-sm focus:border-[#0F4C5C] focus:outline-none"
-                />
-                <datalist id="drawer-volume-list">
+                  className="w-full min-h-[42px] rounded-xl border border-slate-300 bg-white px-3 text-sm focus:border-[#0F4C5C] focus:outline-none"
+                >
+                  <option value="">— Belum ditentukan —</option>
+                  {targetVolume && !existingVolumes.includes(targetVolume) && (
+                    <option value={targetVolume}>{targetVolume}</option>
+                  )}
                   {existingVolumes.map((v) => (
-                    <option key={v} value={v} />
+                    <option key={v} value={v}>
+                      {v}
+                    </option>
                   ))}
-                </datalist>
+                </select>
               </div>
             </div>
 

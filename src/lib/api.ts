@@ -1,4 +1,11 @@
-import type { AnyStatus, AuthSession, Manuscript, StatusLog } from '../types/manuscript';
+import {
+  validateVolumeName,
+  type AnyStatus,
+  type AuthSession,
+  type Manuscript,
+  type StatusLog,
+  type Volume,
+} from '../types/manuscript';
 
 const SESSION_KEY = 'journal_ledger_session_v1';
 const DEMO_DATA_KEY = 'journal_ledger_demo_data_v1';
@@ -19,13 +26,19 @@ export interface UpdateStatusInput {
   notes?: string;
 }
 
+export interface CreateVolumeInput {
+  name: string;
+  description?: string;
+}
+
 export interface JournalApiClient {
   isDemoMode: boolean;
   login(username: string, password: string): Promise<AuthSession>;
-  list(token: string): Promise<{ manuscripts: Manuscript[]; logs: StatusLog[] }>;
+  list(token: string): Promise<{ manuscripts: Manuscript[]; logs: StatusLog[]; volumes: Volume[] }>;
   createManuscript(token: string, payload: CreateManuscriptInput): Promise<Manuscript>;
   updateStatus(token: string, input: UpdateStatusInput): Promise<{ manuscript: Manuscript; log: StatusLog }>;
   deleteManuscript(token: string, id: string): Promise<void>;
+  createVolume(token: string, input: CreateVolumeInput): Promise<Volume>;
 }
 
 export function saveSession(session: AuthSession): void {
@@ -70,10 +83,16 @@ async function postGas<T>(baseUrl: string, body: Record<string, unknown>): Promi
   return data;
 }
 
-function getInitialDemoState(): { manuscripts: Manuscript[]; logs: StatusLog[] } {
+function getInitialDemoState(): { manuscripts: Manuscript[]; logs: StatusLog[]; volumes: Volume[] } {
   const now = Date.now();
   const day = 24 * 60 * 60 * 1000;
   const iso = (offsetDays: number) => new Date(now - offsetDays * day).toISOString();
+
+  const volumes: Volume[] = [
+    { name: 'Vol. 5 No. 1 (2026)', description: 'Edisi Mei 2026', createdAt: iso(60) },
+    { name: 'Vol. 5 No. 2 (2026)', description: 'Edisi November 2026', createdAt: iso(30) },
+    { name: 'Vol. 6 No. 1 (2027)', description: 'Edisi Mei 2027', createdAt: iso(10) },
+  ];
 
   const manuscripts: Manuscript[] = [
     {
@@ -153,14 +172,19 @@ function getInitialDemoState(): { manuscripts: Manuscript[]; logs: StatusLog[] }
     },
   ];
 
-  return { manuscripts, logs };
+  return { manuscripts, logs, volumes };
 }
 
-function loadDemoStore(): { manuscripts: Manuscript[]; logs: StatusLog[] } {
+function loadDemoStore(): { manuscripts: Manuscript[]; logs: StatusLog[]; volumes: Volume[] } {
   try {
     const raw = localStorage.getItem(DEMO_DATA_KEY);
     if (raw) {
-      return JSON.parse(raw) as { manuscripts: Manuscript[]; logs: StatusLog[] };
+      const parsed = JSON.parse(raw) as { manuscripts: Manuscript[]; logs: StatusLog[]; volumes?: Volume[] };
+      return {
+        manuscripts: parsed.manuscripts ?? [],
+        logs: parsed.logs ?? [],
+        volumes: parsed.volumes ?? getInitialDemoState().volumes,
+      };
     }
   } catch {
     // ignore storage parse error
@@ -170,7 +194,7 @@ function loadDemoStore(): { manuscripts: Manuscript[]; logs: StatusLog[] } {
   return initial;
 }
 
-function saveDemoStore(data: { manuscripts: Manuscript[]; logs: StatusLog[] }): void {
+function saveDemoStore(data: { manuscripts: Manuscript[]; logs: StatusLog[]; volumes: Volume[] }): void {
   localStorage.setItem(DEMO_DATA_KEY, JSON.stringify(data));
 }
 
@@ -266,6 +290,24 @@ export function createApiClient(baseUrl?: string): JournalApiClient {
         store.logs = store.logs.filter((l) => l.manuscriptId !== id);
         saveDemoStore(store);
       },
+      async createVolume(token, input) {
+        if (token !== 'demo-token-local') throw new Error('UNAUTHORIZED');
+        const validationErr = validateVolumeName(input.name);
+        if (validationErr) throw new Error(validationErr);
+        const name = input.name.trim();
+        const store = loadDemoStore();
+        if (store.volumes.some((v) => v.name.toLowerCase() === name.toLowerCase())) {
+          throw new Error('VOLUME_ALREADY_EXISTS');
+        }
+        const volume: Volume = {
+          name,
+          description: input.description?.trim() || undefined,
+          createdAt: new Date().toISOString(),
+        };
+        store.volumes.push(volume);
+        saveDemoStore(store);
+        return volume;
+      },
     };
   }
 
@@ -285,10 +327,15 @@ export function createApiClient(baseUrl?: string): JournalApiClient {
       };
     },
     async list(token) {
-      return postGas<{ manuscripts: Manuscript[]; logs: StatusLog[] }>(trimmedUrl, {
+      const res = await postGas<{ manuscripts: Manuscript[]; logs: StatusLog[]; volumes?: Volume[] }>(trimmedUrl, {
         action: 'list',
         token,
       });
+      return {
+        manuscripts: res.manuscripts,
+        logs: res.logs,
+        volumes: res.volumes ?? [],
+      };
     },
     async createManuscript(token, payload) {
       const res = await postGas<{ manuscript: Manuscript }>(trimmedUrl, {
@@ -311,6 +358,14 @@ export function createApiClient(baseUrl?: string): JournalApiClient {
         token,
         id,
       });
+    },
+    async createVolume(token, input) {
+      const res = await postGas<{ volume: Volume }>(trimmedUrl, {
+        action: 'createVolume',
+        token,
+        ...input,
+      });
+      return res.volume;
     },
   };
 }

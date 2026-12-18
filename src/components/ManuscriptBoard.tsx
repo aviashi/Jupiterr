@@ -5,12 +5,14 @@ import {
   STATUS_LABELS,
   type AnyStatus,
   type Manuscript,
+  type Volume,
 } from '../types/manuscript';
 import { AGING_THRESHOLD_DAYS, getAgingDays } from '../lib/summary';
 import { AlertTriangle, BookMarked, Columns3, LayoutList, Search } from 'lucide-react';
 
 interface ManuscriptBoardProps {
   manuscripts: Manuscript[];
+  volumes?: Volume[];
   onStatusChange: (id: string, toStatus: AnyStatus) => Promise<void> | void;
   onSelect: (manuscript: Manuscript) => void;
 }
@@ -23,7 +25,7 @@ const STATUS_BADGE_STYLES: Record<AnyStatus, string> = {
   rejected: 'bg-red-50 text-red-800 border-red-200',
 };
 
-export function ManuscriptBoard({ manuscripts, onStatusChange, onSelect }: ManuscriptBoardProps) {
+export function ManuscriptBoard({ manuscripts, volumes = [], onStatusChange, onSelect }: ManuscriptBoardProps) {
   const [query, setQuery] = useState('');
   const [volumeFilter, setVolumeFilter] = useState<string>('ALL');
   const [viewMode, setViewMode] = useState<'kanban' | 'table'>('kanban');
@@ -31,13 +33,16 @@ export function ManuscriptBoard({ manuscripts, onStatusChange, onSelect }: Manus
 
   const volumeOptions = useMemo(() => {
     const set = new Set<string>();
+    for (const v of volumes) {
+      if (v.name.trim()) set.add(v.name.trim());
+    }
     for (const m of manuscripts) {
       if (m.targetVolume?.trim()) {
         set.add(m.targetVolume.trim());
       }
     }
     return Array.from(set).sort();
-  }, [manuscripts]);
+  }, [manuscripts, volumes]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

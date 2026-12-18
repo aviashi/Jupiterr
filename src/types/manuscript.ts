@@ -55,3 +55,25 @@ export interface AuthSession {
   expiresAt: string;
   isDemo?: boolean;
 }
+
+export interface Volume {
+  name: string;
+  description?: string;
+  createdAt: string;
+}
+
+const RESERVED_SHEET_NAMES = ['manuscripts', 'logs', 'volumes'];
+const INVALID_SHEET_CHARS = /[/\\?*\[\]:]/;
+
+export function validateVolumeName(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return 'Nama volume wajib diisi.';
+  if (trimmed.length > 100) return 'Nama volume maksimal 100 karakter.';
+  if (INVALID_SHEET_CHARS.test(trimmed)) {
+    return 'Nama volume tidak boleh mengandung karakter / \\ ? * [ ] :';
+  }
+  if (RESERVED_SHEET_NAMES.includes(trimmed.toLowerCase())) {
+    return 'Nama tersebut dicadangkan oleh sistem.';
+  }
+  return null;
+}

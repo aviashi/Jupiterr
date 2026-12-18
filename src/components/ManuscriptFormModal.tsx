@@ -127,20 +127,24 @@ export function ManuscriptFormModal({
               <label htmlFor="ms-volume" className="block text-sm font-medium text-slate-700 mb-1">
                 Target Volume Terbit
               </label>
-              <input
+              <select
                 id="ms-volume"
-                type="text"
-                list="volume-suggestions"
                 value={targetVolume}
                 onChange={(e) => setTargetVolume(e.target.value)}
-                placeholder="Misal: Vol. 5 No. 2 (2026)"
-                className="w-full min-h-[42px] rounded-xl border border-slate-300 px-3.5 text-sm focus:border-[#0F4C5C] focus:outline-none"
-              />
-              <datalist id="volume-suggestions">
+                className="w-full min-h-[42px] rounded-xl border border-slate-300 bg-white px-3 text-sm focus:border-[#0F4C5C] focus:outline-none"
+              >
+                <option value="">— Belum ditentukan —</option>
                 {existingVolumes.map((v) => (
-                  <option key={v} value={v} />
+                  <option key={v} value={v}>
+                    {v}
+                  </option>
                 ))}
-              </datalist>
+              </select>
+              {existingVolumes.length === 0 && (
+                <p className="mt-1 text-[11px] text-amber-700">
+                  Belum ada volume. Buat terlebih dahulu lewat tombol <strong>Buat Volume</strong>.
+                </p>
+              )}
             </div>
 
             <div>

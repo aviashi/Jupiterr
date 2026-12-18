@@ -1,19 +1,21 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BookOpen, Download, LogOut, Plus, RefreshCw } from 'lucide-react';
+import { BookMarked, BookOpen, Download, LogOut, Plus, RefreshCw } from 'lucide-react';
 import {
   clearSession,
   createApiClient,
   loadSession,
   saveSession,
   type CreateManuscriptInput,
+  type CreateVolumeInput,
 } from './lib/api';
 import { computeSummary, exportManuscriptsCsv } from './lib/summary';
-import type { AnyStatus, AuthSession, Manuscript, StatusLog } from './types/manuscript';
+import type { AnyStatus, AuthSession, Manuscript, StatusLog, Volume } from './types/manuscript';
 import { LoginScreen } from './components/LoginScreen';
 import { SummaryCards } from './components/SummaryCards';
 import { ManuscriptBoard } from './components/ManuscriptBoard';
 import { ManuscriptFormModal } from './components/ManuscriptFormModal';
 import { ManuscriptDetailDrawer } from './components/ManuscriptDetailDrawer';
+import { VolumeModal } from './components/VolumeModal';
 
 const GAS_URL = import.meta.env.VITE_GAS_WEBAPP_URL as string | undefined;
 
@@ -25,10 +27,12 @@ export function App() {
 
   const [manuscripts, setManuscripts] = useState<Manuscript[]>([]);
   const [logs, setLogs] = useState<StatusLog[]>([]);
+  const [volumes, setVolumes] = useState<Volume[]>([]);
   const [loadingData, setLoadingData] = useState(false);
   const [dataError, setDataError] = useState<string | null>(null);
 
   const [formOpen, setFormOpen] = useState(false);
+  const [volumeModalOpen, setVolumeModalOpen] = useState(false);
   const [selectedManuscript, setSelectedManuscript] = useState<Manuscript | null>(null);
 
   const fetchAll = useCallback(
@@ -39,6 +43,7 @@ export function App() {
         const res = await api.list(activeSession.token);
         setManuscripts(res.manuscripts);
         setLogs(res.logs);
+        setVolumes(res.volumes);
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Gagal memuat data';
         if (msg === 'UNAUTHORIZED') {
@@ -80,6 +85,13 @@ export function App() {
     setSession(null);
     setManuscripts([]);
     setLogs([]);
+    setVolumes([]);
+  }
+
+  async function handleCreateVolume(input: CreateVolumeInput) {
+    if (!session) return;
+    await api.createVolume(session.token, input);
+    await fetchAll(session);
   }
 
   async function handleCreate(payload: CreateManuscriptInput) {
@@ -119,12 +131,8 @@ export function App() {
 
   const summary = useMemo(() => computeSummary(manuscripts), [manuscripts]);
   const existingVolumes = useMemo(() => {
-    const set = new Set<string>();
-    for (const m of manuscripts) {
-      if (m.targetVolume?.trim()) set.add(m.targetVolume.trim());
-    }
-    return Array.from(set).sort();
-  }, [manuscripts]);
+    return volumes.map((v) => v.name).sort();
+  }, [volumes]);
 
   if (!session) {
     return (
@@ -180,6 +188,16 @@ export function App() {
 
             <button
               type="button"
+              onClick={() => setVolumeModalOpen(true)}
+              aria-label="Buat Volume"
+              className="h-10 w-10 sm:w-auto sm:px-3 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+            >
+              <BookMarked className="h-4 w-4 text-[#0F4C5C]" />
+              <span className="hidden sm:inline">Buat Volume</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setFormOpen(true)}
               className="h-10 inline-flex items-center gap-1.5 rounded-xl bg-[#0F4C5C] px-3.5 text-xs sm:text-sm font-semibold text-white hover:bg-[#0B3B48] cursor-pointer"
             >
@@ -210,10 +228,19 @@ export function App() {
 
         <ManuscriptBoard
           manuscripts={manuscripts}
+          volumes={volumes}
           onStatusChange={handleQuickStatusChange}
           onSelect={setSelectedManuscript}
         />
       </main>
+
+      <VolumeModal
+        open={volumeModalOpen}
+        volumes={volumes}
+        manuscripts={manuscripts}
+        onClose={() => setVolumeModalOpen(false)}
+        onCreateVolume={handleCreateVolume}
+      />
 
       <ManuscriptFormModal
         open={formOpen}
