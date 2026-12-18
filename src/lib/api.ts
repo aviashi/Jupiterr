@@ -222,6 +222,7 @@ export function createApiClient(baseUrl?: string): JournalApiClient {
       },
       async createManuscript(token, payload) {
         if (token !== 'demo-token-local') throw new Error('UNAUTHORIZED');
+        if (!payload.targetVolume?.trim()) throw new Error('TARGET_VOLUME_REQUIRED');
         const store = loadDemoStore();
         const nowIso = new Date().toISOString();
         const datePart = nowIso.slice(0, 10).replace(/-/g, '');

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { X } from 'lucide-react';
 import type { CreateManuscriptInput } from '../lib/api';
 
@@ -6,42 +6,52 @@ interface ManuscriptFormModalProps {
   open: boolean;
   onClose: () => void;
   onSubmit: (payload: CreateManuscriptInput) => Promise<void>;
+  onOpenVolumeModal: () => void;
   existingVolumes: string[];
+  defaultVolume?: string;
 }
 
 export function ManuscriptFormModal({
   open,
   onClose,
   onSubmit,
+  onOpenVolumeModal,
   existingVolumes,
+  defaultVolume = '',
 }: ManuscriptFormModalProps) {
   const [title, setTitle] = useState('');
   const [author, setAuthor] = useState('');
   const [email, setEmail] = useState('');
-  const [targetVolume, setTargetVolume] = useState('');
+  const [targetVolume, setTargetVolume] = useState(defaultVolume);
   const [driveUrl, setDriveUrl] = useState('');
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setTargetVolume(defaultVolume || existingVolumes[0] || '');
+    }
+  }, [open, defaultVolume, existingVolumes]);
 
   if (!open) return null;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!title.trim() || !author.trim()) return;
+    if (!title.trim() || !author.trim() || !targetVolume.trim()) return;
     setSaving(true);
     try {
       await onSubmit({
         title: title.trim(),
         author: author.trim(),
         email: email.trim() || undefined,
-        targetVolume: targetVolume.trim() || undefined,
+        targetVolume: targetVolume.trim(),
         driveUrl: driveUrl.trim() || undefined,
         notes: notes.trim() || undefined,
       });
       setTitle('');
       setAuthor('');
       setEmail('');
-      setTargetVolume('');
+      setTargetVolume(defaultVolume || existingVolumes[0] || '');
       setDriveUrl('');
       setNotes('');
       onClose();
@@ -125,15 +135,18 @@ export function ManuscriptFormModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="ms-volume" className="block text-sm font-medium text-slate-700 mb-1">
-                Target Volume Terbit
+                Target Volume Terbit <span className="text-red-600">*</span>
               </label>
               <select
                 id="ms-volume"
+                required
                 value={targetVolume}
                 onChange={(e) => setTargetVolume(e.target.value)}
                 className="w-full min-h-[42px] rounded-xl border border-slate-300 bg-white px-3 text-sm focus:border-[#0F4C5C] focus:outline-none"
               >
-                <option value="">— Belum ditentukan —</option>
+                <option value="" disabled>
+                  Pilih volume terbit...
+                </option>
                 {existingVolumes.map((v) => (
                   <option key={v} value={v}>
                     {v}
@@ -141,9 +154,19 @@ export function ManuscriptFormModal({
                 ))}
               </select>
               {existingVolumes.length === 0 && (
-                <p className="mt-1 text-[11px] text-amber-700">
-                  Belum ada volume. Buat terlebih dahulu lewat tombol <strong>Buat Volume</strong>.
-                </p>
+                <div className="mt-1.5 flex items-center justify-between gap-2 rounded-lg bg-amber-50 border border-amber-200 px-2.5 py-1.5 text-[11px] text-amber-800">
+                  <span>Belum ada volume dibuat.</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenVolumeModal();
+                    }}
+                    className="font-semibold text-[#0F4C5C] underline cursor-pointer"
+                  >
+                    Buat Volume Dulu
+                  </button>
+                </div>
               )}
             </div>
 

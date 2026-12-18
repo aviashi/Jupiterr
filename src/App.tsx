@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BookMarked, BookOpen, Download, LogOut, Plus, RefreshCw } from 'lucide-react';
+import { ArrowLeft, BookMarked, BookOpen, Download, Layers, LogOut, Plus, RefreshCw } from 'lucide-react';
 import {
   clearSession,
   createApiClient,
@@ -33,6 +33,7 @@ export function App() {
 
   const [formOpen, setFormOpen] = useState(false);
   const [volumeModalOpen, setVolumeModalOpen] = useState(false);
+  const [activeVolume, setActiveVolume] = useState<string | null>(null);
   const [selectedManuscript, setSelectedManuscript] = useState<Manuscript | null>(null);
 
   const fetchAll = useCallback(
@@ -119,17 +120,28 @@ export function App() {
   }
 
   function handleExportCsv() {
-    const csv = exportManuscriptsCsv(manuscripts);
+    const csv = exportManuscriptsCsv(displayedManuscripts);
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `jurnal-ledger-${new Date().toISOString().slice(0, 10)}.csv`;
+    const suffix = activeVolume ? activeVolume.replace(/[^a-zA-Z0-9_-]+/g, '-') : 'semua';
+    link.download = `jurnal-ledger-${suffix}-${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   }
 
-  const summary = useMemo(() => computeSummary(manuscripts), [manuscripts]);
+  const displayedManuscripts = useMemo(() => {
+    if (!activeVolume) return manuscripts;
+    return manuscripts.filter((m) => m.targetVolume === activeVolume);
+  }, [manuscripts, activeVolume]);
+
+  const activeVolumeMeta = useMemo(() => {
+    if (!activeVolume) return null;
+    return volumes.find((v) => v.name === activeVolume) ?? { name: activeVolume, createdAt: '' };
+  }, [volumes, activeVolume]);
+
+  const summary = useMemo(() => computeSummary(displayedManuscripts), [displayedManuscripts]);
   const existingVolumes = useMemo(() => {
     return volumes.map((v) => v.name).sort();
   }, [volumes]);
@@ -217,17 +229,100 @@ export function App() {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-6">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-5">
         {dataError && (
           <div role="alert" className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-800">
             Gagal memuat data: {dataError}
           </div>
         )}
 
+        {/* Menu List Volume */}
+        <nav aria-label="Menu daftar volume" className="flex items-center gap-2 overflow-x-auto pb-1">
+          <button
+            type="button"
+            onClick={() => setActiveVolume(null)}
+            className={`min-h-[38px] shrink-0 inline-flex items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold border transition-colors cursor-pointer ${
+              activeVolume === null
+                ? 'bg-[#0F4C5C] text-white border-[#0F4C5C]'
+                : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
+            }`}
+          >
+            <Layers className="h-3.5 w-3.5" />
+            Semua Naskah ({manuscripts.length})
+          </button>
+
+          {volumes.map((vol) => {
+            const count = manuscripts.filter((m) => m.targetVolume === vol.name).length;
+            const isActive = activeVolume === vol.name;
+            return (
+              <button
+                key={vol.name}
+                type="button"
+                onClick={() => setActiveVolume(vol.name)}
+                className={`min-h-[38px] shrink-0 inline-flex items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold border transition-colors cursor-pointer ${
+                  isActive
+                    ? 'bg-[#0F4C5C] text-white border-[#0F4C5C]'
+                    : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
+                }`}
+              >
+                <BookMarked className="h-3.5 w-3.5" />
+                <span>{vol.name}</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${
+                    isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+
+          <button
+            type="button"
+            onClick={() => setVolumeModalOpen(true)}
+            className="min-h-[38px] shrink-0 inline-flex items-center gap-1 rounded-full border border-dashed border-[#0F4C5C]/50 bg-teal-50/50 px-3.5 text-xs font-semibold text-[#0F4C5C] hover:bg-teal-50 cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Volume Baru
+          </button>
+        </nav>
+
+        {/* Laman Khusus Volume Terpilih */}
+        {activeVolumeMeta && (
+          <section className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <button
+                type="button"
+                onClick={() => setActiveVolume(null)}
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#0F4C5C] hover:underline mb-1 cursor-pointer"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Kembali ke Semua Naskah
+              </button>
+              <h2 className="font-serif text-xl font-semibold text-slate-900">
+                {activeVolumeMeta.name}
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {activeVolumeMeta.description ? `${activeVolumeMeta.description} · ` : ''}
+                {displayedManuscripts.length} naskah ditargetkan ke volume ini
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setFormOpen(true)}
+              className="min-h-[42px] shrink-0 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F4C5C] px-4 text-xs sm:text-sm font-semibold text-white hover:bg-[#0B3B48] cursor-pointer"
+            >
+              <Plus className="h-4 w-4" />
+              Tambah Naskah ke Volume Ini
+            </button>
+          </section>
+        )}
+
         <SummaryCards summary={summary} />
 
         <ManuscriptBoard
-          manuscripts={manuscripts}
+          manuscripts={displayedManuscripts}
           volumes={volumes}
           onStatusChange={handleQuickStatusChange}
           onSelect={setSelectedManuscript}
@@ -246,7 +341,9 @@ export function App() {
         open={formOpen}
         onClose={() => setFormOpen(false)}
         onSubmit={handleCreate}
+        onOpenVolumeModal={() => setVolumeModalOpen(true)}
         existingVolumes={existingVolumes}
+        defaultVolume={activeVolume ?? undefined}
       />
 
       <ManuscriptDetailDrawer

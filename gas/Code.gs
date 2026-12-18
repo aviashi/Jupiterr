@@ -164,6 +164,9 @@ function handleCreate_(payload, session) {
   if (!payload || !String(payload.title || '').trim() || !String(payload.author || '').trim()) {
     return jsonResponse_({ ok: false, error: 'TITLE_AND_AUTHOR_REQUIRED' });
   }
+  if (!String(payload.targetVolume || '').trim()) {
+    return jsonResponse_({ ok: false, error: 'TARGET_VOLUME_REQUIRED' });
+  }
 
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
