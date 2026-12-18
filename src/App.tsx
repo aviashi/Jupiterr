@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, BookMarked, BookOpen, Download, Layers, LogOut, Plus, RefreshCw } from 'lucide-react';
+import { ArrowLeft, BookOpen, Download, LogOut, Plus, RefreshCw } from 'lucide-react';
 import {
   clearSession,
   createApiClient,
@@ -210,16 +210,6 @@ export function App() {
 
             <button
               type="button"
-              onClick={() => setVolumeModalOpen(true)}
-              aria-label="Buat Volume"
-              className="h-10 w-10 sm:w-auto sm:px-3 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
-            >
-              <BookMarked className="h-4 w-4 text-[#0F4C5C]" />
-              <span className="hidden sm:inline">Buat Volume</span>
-            </button>
-
-            <button
-              type="button"
               onClick={() => setFormOpen(true)}
               className="h-10 inline-flex items-center gap-1.5 rounded-xl bg-[#0F4C5C] px-3.5 text-xs sm:text-sm font-semibold text-white hover:bg-[#0B3B48] cursor-pointer"
             >
@@ -245,58 +235,6 @@ export function App() {
             Gagal memuat data: {dataError}
           </div>
         )}
-
-        {/* Menu List Volume */}
-        <nav aria-label="Menu daftar volume" className="flex items-center gap-2 overflow-x-auto pb-1">
-          <button
-            type="button"
-            onClick={() => setActiveVolume(null)}
-            className={`min-h-[38px] shrink-0 inline-flex items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold border transition-colors cursor-pointer ${
-              activeVolume === null
-                ? 'bg-[#0F4C5C] text-white border-[#0F4C5C]'
-                : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
-            }`}
-          >
-            <Layers className="h-3.5 w-3.5" />
-            Semua Naskah ({manuscripts.length})
-          </button>
-
-          {volumes.map((vol) => {
-            const count = manuscripts.filter((m) => m.targetVolume === vol.name).length;
-            const isActive = activeVolume === vol.name;
-            return (
-              <button
-                key={vol.name}
-                type="button"
-                onClick={() => setActiveVolume(vol.name)}
-                className={`min-h-[38px] shrink-0 inline-flex items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold border transition-colors cursor-pointer ${
-                  isActive
-                    ? 'bg-[#0F4C5C] text-white border-[#0F4C5C]'
-                    : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
-                }`}
-              >
-                <BookMarked className="h-3.5 w-3.5" />
-                <span>{vol.name}</span>
-                <span
-                  className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${
-                    isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
-                  }`}
-                >
-                  {count}
-                </span>
-              </button>
-            );
-          })}
-
-          <button
-            type="button"
-            onClick={() => setVolumeModalOpen(true)}
-            className="min-h-[38px] shrink-0 inline-flex items-center gap-1 rounded-full border border-dashed border-[#0F4C5C]/50 bg-teal-50/50 px-3.5 text-xs font-semibold text-[#0F4C5C] hover:bg-teal-50 cursor-pointer"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Volume Baru
-          </button>
-        </nav>
 
         {/* Laman Khusus Volume Terpilih */}
         {activeVolumeMeta && (
