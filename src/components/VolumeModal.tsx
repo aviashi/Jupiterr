@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { BookMarked, Plus, X } from 'lucide-react';
+import { BookMarked, Plus, Trash2, X } from 'lucide-react';
 import { validateVolumeName, type Manuscript, type Volume } from '../types/manuscript';
 import type { CreateVolumeInput } from '../lib/api';
 
@@ -9,6 +9,7 @@ interface VolumeModalProps {
   manuscripts: Manuscript[];
   onClose: () => void;
   onCreateVolume: (input: CreateVolumeInput) => Promise<void>;
+  onDeleteVolume: (name: string) => Promise<void>;
 }
 
 export function VolumeModal({
@@ -17,11 +18,13 @@ export function VolumeModal({
   manuscripts,
   onClose,
   onCreateVolume,
+  onDeleteVolume,
 }: VolumeModalProps) {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [deletingName, setDeletingName] = useState<string | null>(null);
 
   if (!open) return null;
 
@@ -153,9 +156,27 @@ export function VolumeModal({
                           <p className="text-xs text-slate-500 truncate mt-0.5">{v.description}</p>
                         )}
                       </div>
-                      <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 tabular-nums">
-                        {count} naskah
-                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 tabular-nums">
+                          {count} naskah
+                        </span>
+                        <button
+                          type="button"
+                          disabled={deletingName === v.name}
+                          onClick={async () => {
+                            setDeletingName(v.name);
+                            try {
+                              await onDeleteVolume(v.name);
+                            } finally {
+                              setDeletingName(null);
+                            }
+                          }}
+                          aria-label={`Hapus ${v.name}`}
+                          className="h-8 w-8 inline-flex items-center justify-center rounded-lg text-red-600 hover:bg-red-50 disabled:opacity-50 cursor-pointer"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     </li>
                   );
                 })}

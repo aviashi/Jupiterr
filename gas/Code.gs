@@ -102,6 +102,9 @@ function doPost(e) {
     if (action === 'createVolume') {
       return handleCreateVolume_(req);
     }
+    if (action === 'deleteVolume') {
+      return handleDeleteVolume_(req.name);
+    }
 
     return jsonResponse_({ ok: false, error: 'UNKNOWN_ACTION' });
   } catch (err) {
@@ -408,6 +411,50 @@ function syncVolumeSheet_(ss, volumeName) {
 
   if (matchingRows.length > 0) {
     volSheet.getRange(2, 1, matchingRows.length, MANUSCRIPT_HEADERS.length).setValues(matchingRows);
+  }
+}
+
+function handleDeleteVolume_(rawName) {
+  const name = String(rawName || '').trim();
+  if (!name) {
+    return jsonResponse_({ ok: false, error: 'VOLUME_NAME_REQUIRED' });
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const volSheet = ensureSheet_(ss, VOLUMES_SHEET, VOLUME_HEADERS);
+    const volValues = volSheet.getDataRange().getValues();
+    let deleted = false;
+
+    for (var i = volValues.length - 1; i >= 1; i--) {
+      if (String(volValues[i][0]).trim() === name) {
+        volSheet.deleteRow(i + 1);
+        deleted = true;
+      }
+    }
+
+    if (!deleted) {
+      return jsonResponse_({ ok: false, error: 'NOT_FOUND' });
+    }
+
+    const msSheet = ensureSheet_(ss, MANUSCRIPTS_SHEET, MANUSCRIPT_HEADERS);
+    const msValues = msSheet.getDataRange().getValues();
+    for (var r = 1; r < msValues.length; r++) {
+      if (String(msValues[r][5] || '').trim() === name) {
+        msSheet.getRange(r + 1, 6).setValue('');
+      }
+    }
+
+    const tab = ss.getSheetByName(name);
+    if (tab && ss.getSheets().length > 1) {
+      ss.deleteSheet(tab);
+    }
+
+    return jsonResponse_({ ok: true, deletedVolume: name });
+  } finally {
+    lock.releaseLock();
   }
 }
 

@@ -39,6 +39,7 @@ export interface JournalApiClient {
   updateStatus(token: string, input: UpdateStatusInput): Promise<{ manuscript: Manuscript; log: StatusLog }>;
   deleteManuscript(token: string, id: string): Promise<void>;
   createVolume(token: string, input: CreateVolumeInput): Promise<Volume>;
+  deleteVolume(token: string, name: string): Promise<void>;
 }
 
 export function saveSession(session: AuthSession): void {
@@ -309,6 +310,18 @@ export function createApiClient(baseUrl?: string): JournalApiClient {
         saveDemoStore(store);
         return volume;
       },
+      async deleteVolume(token, name) {
+        if (token !== 'demo-token-local') throw new Error('UNAUTHORIZED');
+        const trimmed = name.trim();
+        const store = loadDemoStore();
+        const exists = store.volumes.some((v) => v.name === trimmed);
+        if (!exists) throw new Error('NOT_FOUND');
+        store.volumes = store.volumes.filter((v) => v.name !== trimmed);
+        store.manuscripts = store.manuscripts.map((m) =>
+          m.targetVolume === trimmed ? { ...m, targetVolume: undefined } : m
+        );
+        saveDemoStore(store);
+      },
     };
   }
 
@@ -367,6 +380,13 @@ export function createApiClient(baseUrl?: string): JournalApiClient {
         ...input,
       });
       return res.volume;
+    },
+    async deleteVolume(token, name) {
+      await postGas<{ deletedVolume: string }>(trimmedUrl, {
+        action: 'deleteVolume',
+        token,
+        name,
+      });
     },
   };
 }

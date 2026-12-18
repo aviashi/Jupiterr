@@ -40,5 +40,9 @@ describe('api client', () => {
     await api.deleteManuscript(session.token, targetId);
     const afterDelete = await api.list(session.token);
     expect(afterDelete.manuscripts.some((m) => m.id === targetId)).toBe(false);
+
+    await api.deleteVolume(session.token, 'Vol. 7 No. 1 (2028)');
+    const afterVolDelete = await api.list(session.token);
+    expect(afterVolDelete.volumes.some((v) => v.name === 'Vol. 7 No. 1 (2028)')).toBe(false);
   });
 });

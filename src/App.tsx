@@ -16,6 +16,7 @@ import { ManuscriptBoard } from './components/ManuscriptBoard';
 import { ManuscriptFormModal } from './components/ManuscriptFormModal';
 import { ManuscriptDetailDrawer } from './components/ManuscriptDetailDrawer';
 import { VolumeModal } from './components/VolumeModal';
+import { VolumeListSection } from './components/VolumeListSection';
 
 const GAS_URL = import.meta.env.VITE_GAS_WEBAPP_URL as string | undefined;
 
@@ -92,6 +93,15 @@ export function App() {
   async function handleCreateVolume(input: CreateVolumeInput) {
     if (!session) return;
     await api.createVolume(session.token, input);
+    await fetchAll(session);
+  }
+
+  async function handleDeleteVolume(name: string) {
+    if (!session) return;
+    await api.deleteVolume(session.token, name);
+    if (activeVolume === name) {
+      setActiveVolume(null);
+    }
     await fetchAll(session);
   }
 
@@ -327,6 +337,18 @@ export function App() {
           onStatusChange={handleQuickStatusChange}
           onSelect={setSelectedManuscript}
         />
+
+        <VolumeListSection
+          volumes={volumes}
+          manuscripts={manuscripts}
+          activeVolume={activeVolume}
+          onSelectVolume={(volName) => {
+            setActiveVolume(volName);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          onOpenCreateVolume={() => setVolumeModalOpen(true)}
+          onDeleteVolume={handleDeleteVolume}
+        />
       </main>
 
       <VolumeModal
@@ -335,6 +357,7 @@ export function App() {
         manuscripts={manuscripts}
         onClose={() => setVolumeModalOpen(false)}
         onCreateVolume={handleCreateVolume}
+        onDeleteVolume={handleDeleteVolume}
       />
 
       <ManuscriptFormModal
