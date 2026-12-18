@@ -246,7 +246,7 @@ export function App() {
                 className="inline-flex items-center gap-1 text-xs font-medium text-[#0F4C5C] hover:underline mb-1 cursor-pointer"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                Kembali ke Semua Naskah
+                Kembali ke Daftar Volume
               </button>
               <h2 className="font-serif text-xl font-semibold text-slate-900">
                 {activeVolumeMeta.name}
@@ -269,24 +269,27 @@ export function App() {
 
         <SummaryCards summary={summary} />
 
-        <ManuscriptBoard
-          manuscripts={displayedManuscripts}
-          volumes={volumes}
-          onStatusChange={handleQuickStatusChange}
-          onSelect={setSelectedManuscript}
-        />
-
-        <VolumeListSection
-          volumes={volumes}
-          manuscripts={manuscripts}
-          activeVolume={activeVolume}
-          onSelectVolume={(volName) => {
-            setActiveVolume(volName);
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
-          onOpenCreateVolume={() => setVolumeModalOpen(true)}
-          onDeleteVolume={handleDeleteVolume}
-        />
+        {activeVolume ? (
+          <ManuscriptBoard
+            manuscripts={displayedManuscripts}
+            volumes={volumes}
+            hideVolumeFilter
+            onStatusChange={handleQuickStatusChange}
+            onSelect={setSelectedManuscript}
+          />
+        ) : (
+          <VolumeListSection
+            volumes={volumes}
+            manuscripts={manuscripts}
+            activeVolume={activeVolume}
+            onSelectVolume={(volName) => {
+              setActiveVolume(volName);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onOpenCreateVolume={() => setVolumeModalOpen(true)}
+            onDeleteVolume={handleDeleteVolume}
+          />
+        )}
       </main>
 
       <VolumeModal

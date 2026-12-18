@@ -13,6 +13,7 @@ import { AlertTriangle, BookMarked, Columns3, LayoutList, Search } from 'lucide-
 interface ManuscriptBoardProps {
   manuscripts: Manuscript[];
   volumes?: Volume[];
+  hideVolumeFilter?: boolean;
   onStatusChange: (id: string, toStatus: AnyStatus) => Promise<void> | void;
   onSelect: (manuscript: Manuscript) => void;
 }
@@ -25,10 +26,16 @@ const STATUS_BADGE_STYLES: Record<AnyStatus, string> = {
   rejected: 'bg-red-50 text-red-800 border-red-200',
 };
 
-export function ManuscriptBoard({ manuscripts, volumes = [], onStatusChange, onSelect }: ManuscriptBoardProps) {
+export function ManuscriptBoard({
+  manuscripts,
+  volumes = [],
+  hideVolumeFilter = false,
+  onStatusChange,
+  onSelect,
+}: ManuscriptBoardProps) {
   const [query, setQuery] = useState('');
   const [volumeFilter, setVolumeFilter] = useState<string>('ALL');
-  const [viewMode, setViewMode] = useState<'kanban' | 'table'>('kanban');
+  const [viewMode, setViewMode] = useState<'kanban' | 'table'>('table');
   const [mobileStage, setMobileStage] = useState<AnyStatus | 'ALL'>('submission');
 
   const volumeOptions = useMemo(() => {
@@ -156,20 +163,22 @@ export function ManuscriptBoard({ manuscripts, volumes = [], onStatusChange, onS
         </div>
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-          <select
-            aria-label="Filter target volume"
-            value={volumeFilter}
-            onChange={(e) => setVolumeFilter(e.target.value)}
-            className="min-h-[42px] rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-[#0F4C5C] focus:outline-none"
-          >
-            <option value="ALL">Semua Volume</option>
-            <option value="UNASSIGNED">Belum Ditentukan</option>
-            {volumeOptions.map((vol) => (
-              <option key={vol} value={vol}>
-                {vol}
-              </option>
-            ))}
-          </select>
+          {!hideVolumeFilter && (
+            <select
+              aria-label="Filter target volume"
+              value={volumeFilter}
+              onChange={(e) => setVolumeFilter(e.target.value)}
+              className="min-h-[42px] rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-[#0F4C5C] focus:outline-none"
+            >
+              <option value="ALL">Semua Volume</option>
+              <option value="UNASSIGNED">Belum Ditentukan</option>
+              {volumeOptions.map((vol) => (
+                <option key={vol} value={vol}>
+                  {vol}
+                </option>
+              ))}
+            </select>
+          )}
 
           <div className="inline-flex rounded-xl border border-slate-200 p-1 bg-slate-50 self-start sm:self-auto">
             <button
@@ -297,14 +306,25 @@ export function ManuscriptBoard({ manuscripts, volumes = [], onStatusChange, onS
                       <h3 className="font-serif text-base font-semibold text-slate-900">{m.title}</h3>
                       <p className="text-xs text-slate-600 mt-0.5">{m.author}</p>
                     </button>
-                    <div className="flex items-center justify-between gap-2 text-xs text-slate-600">
-                      <span>{m.targetVolume || 'Belum ada volume'}</span>
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <select
+                        aria-label={`Ubah status ${m.title}`}
+                        value={m.status}
+                        onChange={(e) => onStatusChange(m.id, e.target.value as AnyStatus)}
+                        className={`min-h-[38px] flex-1 rounded-lg border px-2.5 text-xs font-medium ${STATUS_BADGE_STYLES[m.status]}`}
+                      >
+                        {ALL_STATUSES.map((st) => (
+                          <option key={st} value={st}>
+                            {STATUS_LABELS[st]}
+                          </option>
+                        ))}
+                      </select>
                       <button
                         type="button"
                         onClick={() => onSelect(m)}
-                        className="text-[#0F4C5C] font-semibold"
+                        className="min-h-[38px] rounded-lg border border-slate-200 px-3 text-xs font-semibold text-[#0F4C5C]"
                       >
-                        Buka Detail
+                        Detail
                       </button>
                     </div>
                   </div>
